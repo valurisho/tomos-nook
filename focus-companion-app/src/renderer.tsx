@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { supabase } from './utils/supabase'
@@ -9,6 +9,7 @@ import starlightWizardHatArtwork from '../assets/accessories/starlight-wizard-ha
 import crownArtwork from '../assets/accessories/crown.svg'
 import cowboyHatArtwork from '../assets/accessories/cowboy-hat.svg'
 import propellerBeanieArtwork from '../assets/accessories/propeller-beanie.svg'
+import { buddyCatShapes } from './buddyCatShapes'
 
 // Max Focus consent and on/off are saved per account. Older builds saved them once for the
 // whole Mac; carry that over the first time an account signs in on this build.
@@ -396,28 +397,75 @@ function DesktopPet() {
  * Used everywhere an accessory is shown (closet, try-on, reward, desktop buddy) so hats are
  * always the drawn artwork in the same spot, never an emoji.
  */
-function BuddyPortrait({ accessory, className = '' }: { accessory?: AccessoryLike | null; className?: string }) {
-  const filterId = `portrait-hand-drawn-${useId().replace(/:/g, '')}`
+function BuddyPortrait({ accessory, className = '', framing = 'full' }: {
+  accessory?: AccessoryLike | null
+  className?: string
+  /** 'full' shows the whole cat; 'face' crops to the head, hat and shoulders (try-on, closet tiles, profile). */
+  framing?: 'full' | 'face'
+}) {
   return (
-    <svg className={`buddy-portrait ${className}`} viewBox="224 -10 192 222" aria-hidden="true">
-      <defs>
-        <filter id={filterId} x="-8%" y="-8%" width="116%" height="116%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="wobble" />
-          <feDisplacementMap in="SourceGraphic" in2="wobble" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </defs>
-      <g className="portrait-buddy" filter={`url(#${filterId})`}>
-        <path d="M263 171c3-56 22-83 57-83s54 27 57 83z" />
-        <ellipse cx="300" cy="139" rx="5.5" ry="6.5" />
-        <ellipse cx="340" cy="139" rx="5.5" ry="6.5" />
-        <path className="portrait-smile" d="M309 155q11 11 22 0" />
-        {accessory && <AccessoryDecoration accessory={accessory} />}
-      </g>
+    <svg className={`buddy-portrait ${className}`} viewBox={framing === 'face' ? BUDDY_FACE_VIEWBOX : BUDDY_PORTRAIT_VIEWBOX} aria-hidden="true">
+      <BuddyCat accessory={accessory} />
     </svg>
   )
 }
 
-function BuddyScene({ look, buddyName, accessory, showBook = false, nightMode, closetOpen, hop = 0, onToggleNightMode, onEditName, onOpenCloset }: { look: BuddyLook; buddyName: string; accessory?: ClosetAccessory; showBook?: boolean; nightMode: boolean; closetOpen: boolean; /** Change to a new non-zero number to make the buddy do a happy hop. */ hop?: number; onToggleNightMode: () => void; onEditName: () => void; onOpenCloset: () => void }) {
+/*
+ * The cat's shapes (src/buddyCatShapes.ts) are drawn in the artwork's own coordinates: the head is centred at
+ * x 1600 with the top of the skull at y 555, and the rump it sits on is at y 1910. These numbers
+ * place it on the sofa cushion in room coordinates, and the same spot is reused for portraits.
+ */
+const CAT_SCALE = 0.105
+const CAT_CENTER_X = 342
+const CAT_RUMP_Y = 194
+const catX = (artX: number) => CAT_CENTER_X + (artX - 1600) * CAT_SCALE
+const catY = (artY: number) => CAT_RUMP_Y + (artY - 1910) * CAT_SCALE
+
+/**
+ * Accessories are drawn for the original round buddy: head centred at x 320 with its top at y 88,
+ * about 114 wide. This maps that frame onto the cat's head (560 wide in the artwork).
+ */
+const CAT_HEAD_TOP_Y = catY(555)
+const CAT_ACCESSORY_SCALE = (560 * CAT_SCALE) / 114
+/** Per-hat nudges on the cat, in the accessory drawings' own units: [x, y, extra scale]. */
+const catAccessoryFit: Record<string, [number, number, number]> = {
+  top_hat: [0, 0, 1.05],
+  starlight_wizard_hat: [0, 5.6, 1.15],
+  cloud_hat: [6.4, 12.9, 1],
+  cowboy_hat: [0, 0, 1.15],
+}
+
+/** The tallest hats (top hat, wizard hat) reach about this far above the head, in room units. */
+const HAT_HEADROOM = 92 * CAT_ACCESSORY_SCALE
+const viewBoxFor = (left: number, top: number, right: number, bottom: number) => `${left} ${top} ${right - left} ${bottom - top}`
+/** The whole cat, with room for a hat. */
+const BUDDY_PORTRAIT_VIEWBOX = viewBoxFor(catX(860), CAT_HEAD_TOP_Y - HAT_HEADROOM, catX(2470), catY(2250))
+/** Head and a little of the shoulders, with room for a hat. */
+const BUDDY_FACE_VIEWBOX = viewBoxFor(catX(1095), CAT_HEAD_TOP_Y - HAT_HEADROOM, catX(2105), catY(1300))
+
+/** The black cat buddy, sitting on the sofa cushion, wearing an accessory if one is given. */
+function BuddyCat({ accessory, showBook = false }: { accessory?: AccessoryLike | null; showBook?: boolean }) {
+  const [nudgeX, nudgeY, nudgeScale] = (accessory && catAccessoryFit[accessory.id]) || [0, 0, 1]
+  return (
+    <g className="buddy-cat">
+      <g className="buddy-cat-art" transform={`translate(${catX(0)} ${catY(0)}) scale(${CAT_SCALE})`}>
+        {buddyCatShapes.map(([tone, d], index) => <path key={index} className={`cat-${tone}`} d={d} />)}
+      </g>
+      {showBook && (
+        <g className="buddy-book" transform={`translate(${catX(1560)} ${catY(1600)}) scale(0.85) translate(-320 -174)`}>
+          <path d="M296 158q12-7 24 0v31q-12-7-24 0z" /><path d="M320 158q12-7 24 0v31q-12-7-24 0z" /><path d="M320 159v31" />
+        </g>
+      )}
+      {accessory && (
+        <g transform={`translate(${CAT_CENTER_X} ${CAT_HEAD_TOP_Y}) scale(${CAT_ACCESSORY_SCALE * nudgeScale}) translate(${nudgeX - 320} ${nudgeY - 88})`}>
+          <AccessoryDecoration accessory={accessory} />
+        </g>
+      )}
+    </g>
+  )
+}
+
+function BuddyScene({ buddyName, accessory, showBook = false, nightMode, closetOpen, hop = 0, onToggleNightMode, onEditName, onOpenCloset }: { look: BuddyLook; buddyName: string; accessory?: ClosetAccessory; showBook?: boolean; nightMode: boolean; closetOpen: boolean; /** Change to a new non-zero number to make the buddy do a happy hop. */ hop?: number; onToggleNightMode: () => void; onEditName: () => void; onOpenCloset: () => void }) {
   // The wardrobe door swings open first, then the closet dialog appears; it closes again with the dialog
   const [doorOpening, setDoorOpening] = useState(false)
   const openTimeout = useRef<number | null>(null)
@@ -606,25 +654,10 @@ function BuddyScene({ look, buddyName, accessory, showBook = false, nightMode, c
         <rect className="pillow-stitch" x={pillowX + 6} y="137" width={pillowWidth - 12} height="34" rx="10" />
         <text className="pillow-name" x={pillowCenterX} y="155" fontSize={pillowFontSize} textAnchor="middle" dominantBaseline="central">{pillowName}</text>
       </g>
-      <g transform="translate(40 0)">
       <g key={hop} className={hop ? 'scene-buddy-happy' : undefined}>
-      <g className="scene-buddy" filter="url(#scene-hand-drawn)">
-        {look === 'cat' && <path d="m270 118 7-35 27 23m28 0 27-23 7 35" />}
-        {look === 'owl' && <path d="M274 119q3-25 18-22m56 0q15-3 18 22" />}
-        <path d="M263 171c3-56 22-83 57-83s54 27 57 83z" />
-        {look === 'owl' ? <>
-          <circle className="owl-eye-ring" cx="300" cy="139" r="11" />
-          <circle className="owl-eye-ring" cx="340" cy="139" r="11" />
-          <path className="owl-beak" d="m320 145 5 7h-10z" />
-        </> : <>
-          <ellipse cx="300" cy="139" rx="5.5" ry="6.5" />
-          <ellipse cx="340" cy="139" rx="5.5" ry="6.5" />
-          <path d="M309 155q11 11 22 0" />
-        </>}
-        {showBook && <g className="buddy-book"><path d="M296 158q12-7 24 0v31q-12-7-24 0z" /><path d="M320 158q12-7 24 0v31q-12-7-24 0z" /><path d="M320 159v31" /></g>}
-        {accessory && <AccessoryDecoration accessory={accessory} />}
-      </g>
-      </g>
+        <g className="scene-buddy">
+          <BuddyCat accessory={accessory} showBook={showBook} />
+        </g>
       </g>
     </svg>
   )
@@ -646,15 +679,15 @@ function AccessoryDecoration({ accessory }: { accessory: AccessoryLike }) {
       if (accessory.id === 'cloud_hat') {
         return <image href={crownArtwork} x="279" y="35" width="100" height="64" transform="rotate(15 329 67)" preserveAspectRatio="xMidYMid meet" />
       }
-      // Star costume: covers the whole buddy, so it paints its own face window on top
+      // Star costume: an upside-down star over the head and chest, with an opening centred on the cat's face
       if (accessory.id === 'star_costume') {
         return (
           <g className="star-costume">
-            <path className="star-costume-body" d="M320.0 28.0L356.4 73.8L411.3 94.3L379.0 143.2L376.4 201.7L320.0 186.0L263.6 201.7L261.0 143.2L228.7 94.3L283.6 73.8Z" />
-            <circle className="star-costume-face" cx="320" cy="145" r="31" />
-            <ellipse className="star-costume-eye" cx="305" cy="140" rx="5" ry="6" />
-            <ellipse className="star-costume-eye" cx="335" cy="140" rx="5" ry="6" />
-            <path className="star-costume-smile" d="M311 153q9 9 18 0" />
+            <path
+              className="star-costume-body"
+              fillRule="evenodd"
+              d="M319 276.3L278.9 217.7L210.5 197.5L253.8 141.1L252 70.1L319 93.9L386 70.1L384.1 141.1L427.5 197.5L359.1 217.7ZM268.1 162.3a50.9 40.7 0 1 0 101.8 0a50.9 40.7 0 1 0 -101.8 0Z"
+            />
           </g>
         )
       }
@@ -1577,7 +1610,7 @@ function App() {
                 <h2 id="modal-title">Profile</h2>
                 <div className="closet-buddy-card profile-card">
                   <div className="closet-buddy-avatar">
-                    <BuddyPortrait accessory={equippedAccessory} className="closet-avatar" />
+                    <BuddyPortrait accessory={equippedAccessory} className="closet-avatar" framing="face" />
                   </div>
                   <div className="closet-buddy-copy">
                     <strong>{profile.username}</strong>
@@ -1651,7 +1684,7 @@ function App() {
                               aria-label={`${accessory.name}, ${isEquipped ? 'wearing' : isOwned ? 'earned, try on' : `locked, ${lockedHint.toLowerCase()}`}`}
                             >
                               <span className="accessory-tile-art">
-                                <BuddyPortrait accessory={accessory} className="accessory-tile-portrait" />
+                                <BuddyPortrait accessory={accessory} className="accessory-tile-portrait" framing="face" />
                                 {!isOwned && (
                                   <svg className="accessory-tile-lock" viewBox="0 0 12 14" aria-hidden="true">
                                     <rect x="1.5" y="6" width="9" height="7" rx="1.6" />
@@ -1710,7 +1743,7 @@ function App() {
                           }}
                         >‹</button>
                         <div className="try-on-buddy">
-                          <BuddyPortrait accessory={selectedTryOnAccessory} className="try-on-avatar" />
+                          <BuddyPortrait accessory={selectedTryOnAccessory} className="try-on-avatar" framing="face" />
                         </div>
                         <button
                           className="try-on-arrow"

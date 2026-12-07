@@ -16,7 +16,7 @@
   --chambray: #a9c0cb;
   --black-fig: #29100c;
   --capers: #53461c;
-  --wall: #e8e2d4;
+  --wall: #d4c9b3;
 
   /* Supporting tones derived from the palette */
   --fig: var(--black-fig);
@@ -621,15 +621,19 @@ button.timer-duration:hover {
 .night-mode .scene-wardrobe .wardrobe-inside { fill: #8c855e; }
 
 /* The buddy portrait used in the closet, try-on, rewards and the desktop buddy */
+/* The cat buddy: three tones from the traced illustration (see scripts/build-buddy-cat.mjs) */
+.buddy-cat .buddy-cat-art path.cat-fur { fill: #111; stroke: none; }
+/* Markings are cream; the trace's mid-greys are drawn cream too */
+.buddy-cat .buddy-cat-art path.cat-shade,
+.buddy-cat .buddy-cat-art path.cat-mark { fill: var(--cream); stroke: none; }
+/* Face lines (eyes, nose, mouth, whiskers) get a cream outline, 10 artwork units, so they read at the room's small size */
+.buddy-cat .buddy-cat-art path.cat-face { fill: var(--cream); stroke: var(--cream); stroke-width: 10; stroke-linejoin: round; }
 .portrait-buddy { fill: var(--cream); stroke: var(--fig); stroke-linecap: round; stroke-linejoin: round; stroke-width: 4.5; }
 .portrait-buddy ellipse { fill: var(--fig); stroke: none; }
 .portrait-buddy .portrait-smile { fill: none; }
 
 /* Star costume accessory: gold star over the buddy with a cream face window */
-.star-costume .star-costume-body { fill: #d9ad55; stroke: #1a1410; stroke-linejoin: round; stroke-width: 4; }
-.star-costume .star-costume-face { fill: var(--cream); stroke: #1a1410; stroke-width: 4; }
-.star-costume .star-costume-eye { fill: var(--fig); stroke: none; }
-.star-costume .star-costume-smile { fill: none; stroke: var(--fig); stroke-linecap: round; stroke-width: 4; }
+.buddy-cat .star-costume .star-costume-body { fill: #d9ad55; stroke: #1a1410; stroke-linejoin: round; stroke-width: 4; }
 
 /* Throw pillow with the buddy's name stitched on */
 .scene-pillow {
@@ -2082,6 +2086,11 @@ body.desktop-pet-window {
 .night-mode .scene-window .window-cloud { display: none; }
 .night-mode .scene-rug .rug-base { fill: #7d93a0; }
 .night-mode .scene-buddy { fill: #eadfc6; }
+.night-mode .buddy-cat .buddy-cat-art path.cat-shade,
+.night-mode .buddy-cat .buddy-cat-art path.cat-mark { fill: #eadfc6; }
+.night-mode .buddy-cat .buddy-cat-art path.cat-face { fill: #eadfc6; stroke: #eadfc6; }
+/* A faint lamplight rim keeps the black cat from melting into the dark wall */
+.night-mode .buddy-cat-art { filter: drop-shadow(0 0 1.5px rgb(234 223 198 / 45%)); }
 .night-mode .scene-buddy .owl-eye-ring { fill: #eadfc6; }
 
 .night-mode .session-status {

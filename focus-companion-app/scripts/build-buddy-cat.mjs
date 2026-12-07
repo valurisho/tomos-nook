@@ -1,0 +1,95 @@
+/**
+ * Turns the traced cat illustration into the buddy's code shapes (src/buddyCatShapes.ts).
+ *
+ *   node scripts/build-buddy-cat.mjs path/to/cat.svg
+ *
+ * The trace has hundreds of near-identical greys. Each shape is sorted into one of three tones
+ * (fur, shade, mark) so CSS can colour them, light lines on the head become 'face', tiny specks are dropped, coordinates are rounded to
+ * whole units, and neighbouring shapes of the same tone are joined into one path. Stacking order
+ * is kept, so pupils still sit on top of eye whites. If the drawing changes, keep the same pose
+ * and framing: the hats and the sofa position are tuned to where the head and rump sit.
+ */
+import fs from 'fs';
+const input = process.argv[2];
+if (!input) { console.error('Usage: node scripts/build-buddy-cat.mjs path/to/cat.svg'); process.exit(1); }
+const output = new URL('../src/buddyCatShapes.ts', import.meta.url);
+/** Fill brightness (0-255) below SHADE_LO is fur, below MARK_LO is shade, the rest are markings. */
+const SHADE_LO = 88, MARK_LO = 160;
+/** Shapes smaller than this many artwork units both ways are dropped as specks. */
+const SPECK = 14;
+/** Light shapes that end above this line (just under the chin and whiskers) count as face lines. */
+const FACE_BOTTOM_Y = 1125;
+/** Little dashes drawn just past the left whisker tips, in artwork units. */
+const STRAY_MARKS = { maxX: 1000, minY: 1035, maxY: 1100 };
+const src = fs.readFileSync(input, 'utf8');
+const re = /<path d="([^"]+)" fill="#([0-9A-Fa-f]{6})"[^>]*\/>/g;
+const paths = []; let m;
+while ((m = re.exec(src))) paths.push({ d: m[1], lum: parseInt(m[2].slice(0, 2), 16) });
+
+// Parse to absolute subpaths of cubic segments
+function parse(d) {
+  const toks = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)/g);
+  let i = 0, cmd = '', x = 0, y = 0; const subs = []; let cur = null;
+  const n = () => parseFloat(toks[i++]);
+  while (i < toks.length) {
+    if (/[a-zA-Z]/.test(toks[i])) cmd = toks[i++];
+    const rel = cmd === cmd.toLowerCase();
+    switch (cmd.toUpperCase()) {
+      case 'M': { let a = n(), b = n(); if (rel) { a += x; b += y } x = a; y = b; cur = { start: [x, y], segs: [] }; subs.push(cur); cmd = rel ? 'c' : 'C'; /* implicit lineto never happens here */ break; }
+      case 'C': { const p = []; for (let k = 0; k < 3; k++) { let a = n(), b = n(); if (rel) { a += x; b += y } p.push([a, b]); } x = p[2][0]; y = p[2][1]; cur.segs.push(p); break; }
+      case 'Z': if (cur) { x = cur.start[0]; y = cur.start[1]; } break;
+      default: throw new Error('unexpected ' + cmd);
+    }
+  }
+  return subs;
+}
+const R = Math.round;
+function emit(subs) {
+  let s = '', rx = 0, ry = 0, first = true;
+  const num = (v) => (v < 0 ? String(v) : (s.length && /[\d.]$/.test(s) ? ',' : '') + v);
+  for (const sp of subs) {
+    const ax = R(sp.start[0]), ay = R(sp.start[1]);
+    if (first) { s += 'M' + num(ax); s += num(ay); first = false; } else { s += 'm' + num(ax - rx); s += num(ay - ry); }
+    rx = ax; ry = ay; const sx = ax, sy = ay; let lastCmd = '';
+    for (const seg of sp.segs) {
+      const pts = seg.map(([a, b]) => [R(a) - rx, R(b) - ry]);
+      if (pts.every(([a, b]) => a === 0 && b === 0)) continue; // degenerate after rounding
+      if (lastCmd !== 'c') { s += 'c'; lastCmd = 'c'; }
+      for (const [a, b] of pts) { s += num(a); s += num(b); }
+      rx += pts[2][0]; ry += pts[2][1];
+    }
+    s += 'z'; rx = sx; ry = sy;
+  }
+  return s;
+}
+let kept = 0, dropped = 0; const groups = []; // runs of same class, in original stacking order
+for (const p of paths) {
+  // Drop the stray pen marks left of the whisker tips (any sub-shape fully inside that box)
+  const subs = parse(p.d).filter((sp) => {
+    const pts = [sp.start, ...sp.segs.flat()];
+    return !pts.every(([x, y]) => x < STRAY_MARKS.maxX && y > STRAY_MARKS.minY && y < STRAY_MARKS.maxY);
+  });
+  if (!subs.length) { dropped++; continue; }
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (const sp of subs) for (const pt of [sp.start, ...sp.segs.flat()]) { minX = Math.min(minX, pt[0]); maxX = Math.max(maxX, pt[0]); minY = Math.min(minY, pt[1]); maxY = Math.max(maxY, pt[1]); }
+  const inMuzzle = minX > 1490 && maxX < 1710 && minY > 915 && maxY < 995; const lim = p.lum >= SHADE_LO && inMuzzle ? 4 : SPECK; if (maxX - minX < lim && maxY - minY < lim) { dropped++; continue; }
+  let cls = p.lum < SHADE_LO ? 'fur' : p.lum < MARK_LO ? 'shade' : 'mark';
+  // Light lines on the head (eyes, nose, mouth, whiskers, inner ears) get their own tone so CSS can thicken just those
+  if (cls !== 'fur' && maxY < FACE_BOTTOM_Y) cls = 'face';
+  const d = emit(subs);
+  if (!groups.length || groups.at(-1).cls !== cls) groups.push({ cls, ds: [] });
+  groups.at(-1).ds.push(d); kept++;
+}
+// Join consecutive same-colour runs that sit directly on top of each other into one path per run
+const merged = groups.map(g => ({ cls: g.cls, d: g.ds.join('') }));
+const ts = `// Generated by scripts/build-buddy-cat.mjs from the traced cat illustration. Do not edit by hand.
+// Shapes are in the artwork's own coordinates (the cat spans about x 912-2415, y 376-2215).
+
+export type BuddyCatTone = 'fur' | 'shade' | 'mark' | 'face'
+
+export const buddyCatShapes: ReadonlyArray<readonly [BuddyCatTone, string]> = [
+${merged.map((g) => `  ['${g.cls}', '${g.d}'],`).join('\n')}
+]
+`;
+fs.writeFileSync(output, ts);
+console.log({ kept, dropped, paths: merged.length, bytes: ts.length });
