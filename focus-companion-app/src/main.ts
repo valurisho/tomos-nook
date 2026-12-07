@@ -24,8 +24,8 @@ function assetPath(fileName: string) {
 }
 
 const initialDurationMinutes = 20;
-// DEMO: allows the 2-minute demo session; set back to 5 after the demo.
-const DEMO_MIN_MINUTES = 2;
+// DEMO: allows the 1-minute demo session; set back to 5 after the demo.
+const DEMO_MIN_MINUTES = 1;
 let maxFocusIdleThresholdSeconds = 3 * 60;
 let focusDurationMinutes = initialDurationMinutes;
 const timerPopupSize = { width: 220, height: 140 };
@@ -131,9 +131,12 @@ function showMaxFocusNotification() {
   if (!Notification.isSupported()) return;
   clearMaxFocusNotification();
   const minutes = Math.round(maxFocusIdleThresholdSeconds / 60);
+  const idleFor = maxFocusIdleThresholdSeconds < 60
+    ? `${maxFocusIdleThresholdSeconds} seconds`
+    : `${minutes} minute${minutes === 1 ? '' : 's'}`;
   maxFocusNotification = new Notification({
     title: 'Still focusing?',
-    body: `No keyboard or pointer activity for ${minutes} minute${minutes === 1 ? '' : 's'}. Your focus timer is still running.`,
+    body: `No keyboard or pointer activity for ${idleFor}. Your focus timer is still running.`,
     // The app plays its own chime when Reminder sound is on
     silent: true,
   });
@@ -351,8 +354,9 @@ function registerTimerIpc() {
 
   ipcMain.handle('max-focus:set-threshold', (event, seconds: unknown) => {
     if (!isTrustedRenderer(event)) throw new Error('Untrusted renderer changed Max Focus threshold.');
-    if (seconds !== 60 && seconds !== 180 && seconds !== 300 && seconds !== 600) {
-      throw new Error('Max Focus threshold must be 60, 180, 300, or 600 seconds.');
+    // DEMO: 30 is the demo-only choice; remove it after the demo.
+    if (seconds !== 30 && seconds !== 60 && seconds !== 180 && seconds !== 300) {
+      throw new Error('Max Focus threshold must be 30, 60, 180, or 300 seconds.');
     }
     maxFocusIdleThresholdSeconds = seconds;
     return undefined;

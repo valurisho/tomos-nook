@@ -56,13 +56,22 @@ interface OwnedAccessory {
   is_equipped: boolean
 }
 
-/** Max Focus idle reminder choices, in seconds (shown as 1, 3, 5 and 10 minutes). */
-const maxFocusThresholdOptions = [60, 180, 300, 600] as const
+/** Max Focus idle reminder choices, in seconds (shown as 30 sec, 1, 3 and 5 min). */
+// DEMO: 30 seconds is a demo-only choice; remove it (and the 30 in main.ts's max-focus:set-threshold) after the demo.
+const maxFocusThresholdOptions = [30, 60, 180, 300] as const
+/** "30 sec" / "3 min", or with long = true "30 seconds" / "1 minute". */
+function formatIdleThreshold(seconds: number, long = false) {
+  if (seconds < 60) return long ? `${seconds} seconds` : `${seconds} sec`
+  const minutes = seconds / 60
+  return long ? `${minutes} minute${minutes === 1 ? '' : 's'}` : `${minutes} min`
+}
 type MaxFocusThreshold = typeof maxFocusThresholdOptions[number]
 
 const hourOptions = [0, 1, 2, 3, 4]
-// DEMO: 2 min is a demo-only option; remove it (and DEMO_MIN_MINUTES in main.ts) after the demo.
-const minuteOptions = [0, 2, ...Array.from({ length: 11 }, (_, index) => (index + 1) * 5)]
+// DEMO: 1 min is a demo-only option; remove it (and DEMO_MIN_MINUTES in main.ts) after the demo.
+// DEMO: shortest session that counts as set; put back to 5 after the demo.
+const DEMO_MIN_SESSION_MINUTES = 1
+const minuteOptions = [0, 1, ...Array.from({ length: 11 }, (_, index) => (index + 1) * 5)]
 const wheelRowHeight = 48
 
 function WheelColumn({
@@ -689,7 +698,7 @@ function App() {
   const isPaused = timer.status === 'paused'
   const isBreak = timer.mode === 'break'
   const isTimedSession = isRunning || isPaused || isComplete
-  const hasValidDuration = sessionMinutes >= 5
+  const hasValidDuration = sessionMinutes >= DEMO_MIN_SESSION_MINUTES
   const [nightMode, setNightMode] = useState(false)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   // Max Focus is remembered per account, so it comes back on when that account signs in again
@@ -770,9 +779,8 @@ function App() {
         ? isBreak ? 'BREAK PAUSED' : 'PAUSED'
         : isBreak ? 'BREAK READY' : 'READY TO FOCUS'
 
-  const thresholdMinutes = maxFocusThreshold / 60
-  const thresholdLabel = `${thresholdMinutes} min`
-  const thresholdLabelLong = `${thresholdMinutes} minute${thresholdMinutes === 1 ? '' : 's'}`
+  const thresholdLabel = formatIdleThreshold(maxFocusThreshold)
+  const thresholdLabelLong = formatIdleThreshold(maxFocusThreshold, true)
 
   const showMaxFocusNudge = () => {
     setMaxFocusNudgeVisible(true)
@@ -1051,12 +1059,16 @@ function App() {
   const chooseDuration = async (minutes: number) => {
     void window.focusCompanion.setTimerDuration(minutes)
     if (profile) {
-      const { error } = await supabase
+      const { data: savedRows, error } = await supabase
         .from('profiles')
         .update({ session_minutes: minutes, updated_at: new Date().toISOString() })
         .eq('id', profile.id)
+        .select('session_minutes')
       if (error) {
         setProfileMessage(`Timer changed for this session, but could not save it to your account: ${error.message}`)
+      } else if (!savedRows?.length || savedRows[0].session_minutes !== minutes) {
+        // No error but nothing changed: the database quietly blocked the update (for example a row-level security policy)
+        setProfileMessage(`Timer changed for this session, but your account still has ${savedRows?.[0]?.session_minutes ?? 'the old'} minutes saved.`)
       } else {
         setProfile({ ...profile, session_minutes: minutes })
         setProfileMessage('Session length saved to your account.')
@@ -1441,7 +1453,7 @@ function App() {
                   />
                 </div>
                 <p className="duration-summary">
-                  Each session: <strong>{draftTotalMinutes > 0 ? durationSummary : 'choose at least 2 min'}</strong>
+                  Each session: <strong>{draftTotalMinutes > 0 ? durationSummary : 'choose at least 1 min'}</strong>
                 </p>
                 <div className="modal-actions">
                   <button className="secondary-button" onClick={() => { setModal(durationReturnTo.current); durationReturnTo.current = null }}>Cancel</button>
@@ -1549,7 +1561,7 @@ function App() {
                             className={`threshold-option ${maxFocusThreshold === t ? 'selected' : ''}`}
                             onClick={() => setMaxFocusThreshold(t)}
                           >
-                            {`${t / 60} min`}
+                            {formatIdleThreshold(t)}
                           </button>
                         ))}
                       </div>
