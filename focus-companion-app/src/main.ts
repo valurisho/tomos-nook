@@ -117,8 +117,12 @@ function showMaxFocusNudge() {
   const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : createMainWindow();
   const appWasInFront = window.isVisible() && window.isFocused();
   if (window.isMinimized()) window.restore();
-  // Show without stealing keyboard focus — dock bounce + chime gets attention gently
-  window.showInactive();
+  // Pull the user back: bring the app to the front, leaving a full-screen app (e.g. a slideshow)
+  // for the main window's desktop, so the idle reminder can't be missed
+  window.show();
+  if (process.platform === 'darwin') app.focus({ steal: true });
+  window.moveTop();
+  window.focus();
   window.webContents.send('max-focus:idle-nudge');
   if (process.platform === 'darwin' && app.dock) {
     app.dock.bounce('informational');
@@ -562,6 +566,8 @@ function createTimerPopup() {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
+    // A macOS panel can float over other apps' full-screen Spaces (e.g. a slideshow) without hiding the Dock icon
+    ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
     backgroundColor: '#f7f6f1',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -574,8 +580,9 @@ function createTimerPopup() {
   timerPopup = popup;
   timerPopupReady = false;
   if (process.platform === 'darwin') {
-    // skipTransformProcessType keeps the app in the Dock (it may then not appear over full-screen apps)
+    // skipTransformProcessType keeps the app in the Dock; the panel type above is what lets it show over full screen
     popup.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    popup.setAlwaysOnTop(true, 'screen-saver');
   }
   popup.once('ready-to-show', () => {
     if (timerPopup !== popup) return;
