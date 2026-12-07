@@ -61,7 +61,8 @@ const maxFocusThresholdOptions = [60, 180, 300, 600] as const
 type MaxFocusThreshold = typeof maxFocusThresholdOptions[number]
 
 const hourOptions = [0, 1, 2, 3, 4]
-const minuteOptions = Array.from({ length: 12 }, (_, index) => index * 5)
+// DEMO: 2 min is a demo-only option; remove it (and DEMO_MIN_MINUTES in main.ts) after the demo.
+const minuteOptions = [0, 2, ...Array.from({ length: 11 }, (_, index) => (index + 1) * 5)]
 const wheelRowHeight = 48
 
 function WheelColumn({
@@ -1440,7 +1441,7 @@ function App() {
                   />
                 </div>
                 <p className="duration-summary">
-                  Each session: <strong>{draftTotalMinutes > 0 ? durationSummary : 'choose at least 5 min'}</strong>
+                  Each session: <strong>{draftTotalMinutes > 0 ? durationSummary : 'choose at least 2 min'}</strong>
                 </p>
                 <div className="modal-actions">
                   <button className="secondary-button" onClick={() => { setModal(durationReturnTo.current); durationReturnTo.current = null }}>Cancel</button>

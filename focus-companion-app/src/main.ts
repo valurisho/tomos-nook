@@ -24,6 +24,8 @@ function assetPath(fileName: string) {
 }
 
 const initialDurationMinutes = 20;
+// DEMO: allows the 2-minute demo session; set back to 5 after the demo.
+const DEMO_MIN_MINUTES = 2;
 let maxFocusIdleThresholdSeconds = 3 * 60;
 let focusDurationMinutes = initialDurationMinutes;
 const timerPopupSize = { width: 220, height: 140 };
@@ -204,8 +206,8 @@ function pauseTimer(): TimerSnapshot {
 }
 
 function setTimerDuration(minutes: number): TimerSnapshot {
-  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 295) {
-    throw new Error('Timer duration must be between 5 and 295 whole minutes.');
+  if (!Number.isInteger(minutes) || minutes < DEMO_MIN_MINUTES || minutes > 295) {
+    throw new Error(`Timer duration must be between ${DEMO_MIN_MINUTES} and 295 whole minutes.`);
   }
 
   focusDurationMinutes = minutes;
@@ -220,8 +222,8 @@ function setTimerDuration(minutes: number): TimerSnapshot {
 }
 
 function startFocusTimer(minutes: number): TimerSnapshot {
-  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 295) {
-    throw new Error('Timer duration must be between 5 and 295 whole minutes.');
+  if (!Number.isInteger(minutes) || minutes < DEMO_MIN_MINUTES || minutes > 295) {
+    throw new Error(`Timer duration must be between ${DEMO_MIN_MINUTES} and 295 whole minutes.`);
   }
 
   focusDurationMinutes = minutes;
