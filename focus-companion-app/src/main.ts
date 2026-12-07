@@ -295,6 +295,8 @@ function createDesktopPetWindow() {
     hasShadow: false,
     alwaysOnTop: true,
     skipTaskbar: true,
+    // A macOS panel can float over other apps' full-screen Spaces without hiding the Dock icon
+    ...(process.platform === 'darwin' ? { type: 'panel' as const } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -305,9 +307,9 @@ function createDesktopPetWindow() {
 
   desktopPetWindow = window;
   if (process.platform === 'darwin') {
-    window.setAlwaysOnTop(true, 'floating');
+    window.setAlwaysOnTop(true, 'screen-saver');
     // skipTransformProcessType keeps the app in the Dock; without it Electron turns the whole app into an accessory (no Dock icon)
-    window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true });
+    window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   }
   window.on('closed', () => {
     if (desktopPetWindow === window) desktopPetWindow = null;
