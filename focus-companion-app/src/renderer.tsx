@@ -1649,7 +1649,10 @@ function App() {
                     <p className="closet-section-label">ACCESSORIES</p>
                     {closetAccessories.length > 0 ? (
                       <div className="accessory-grid">
-                        {closetAccessories.map((accessory) => {
+                        {/* Unlocked items first (top-left); sort is stable, so each group keeps its catalog order */}
+                        {[...closetAccessories]
+                          .sort((a, b) => Number(ownedAccessoryIds.has(b.id)) - Number(ownedAccessoryIds.has(a.id)))
+                          .map((accessory) => {
                           const isOwned = ownedAccessoryIds.has(accessory.id)
                           const isEquipped = equippedAccessory?.id === accessory.id
                           const remainingSessions = Math.max(0, accessory.unlock_sessions - completedSessionCount)

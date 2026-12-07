@@ -2175,7 +2175,8 @@ body.desktop-pet-window {
 .reward-earned-name {
   font-size: 14px;
   font-weight: 800;
-  color: var(--ink);
+  /* The reward box stays light in night mode, so keep dark text (not --ink, which turns cream) */
+  color: var(--black-fig);
   letter-spacing: -.01em;
 }
 
@@ -2194,7 +2195,7 @@ body.desktop-pet-window {
 }
 
 .reward-view-closet:hover {
-  color: var(--ink);
+  color: var(--black-fig);
 }
 
 /* Max Focus Sprint 4 additions */

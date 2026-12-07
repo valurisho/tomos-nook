@@ -302,7 +302,8 @@ function createDesktopPetWindow() {
   desktopPetWindow = window;
   if (process.platform === 'darwin') {
     window.setAlwaysOnTop(true, 'floating');
-    window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+    // skipTransformProcessType keeps the app in the Dock; without it Electron turns the whole app into an accessory (no Dock icon)
+    window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true });
   }
   window.on('closed', () => {
     if (desktopPetWindow === window) desktopPetWindow = null;
@@ -573,7 +574,8 @@ function createTimerPopup() {
   timerPopup = popup;
   timerPopupReady = false;
   if (process.platform === 'darwin') {
-    popup.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    // skipTransformProcessType keeps the app in the Dock (it may then not appear over full-screen apps)
+    popup.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   }
   popup.once('ready-to-show', () => {
     if (timerPopup !== popup) return;
