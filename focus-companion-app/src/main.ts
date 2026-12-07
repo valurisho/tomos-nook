@@ -273,9 +273,9 @@ function createDesktopPetWindow() {
   if (desktopPetWindow && !desktopPetWindow.isDestroyed()) return desktopPetWindow;
 
   const { workArea } = screen.getPrimaryDisplay();
-  const width = 132;
-  // Taller than the buddy so it has headroom to hop
-  const height = 172;
+  const width = 180;
+  // Taller than the buddy (150px) so it has headroom to hop
+  const height = 216;
   const window = new BrowserWindow({
     x: workArea.x + workArea.width - width - 24,
     y: workArea.y + workArea.height - height - 32,
