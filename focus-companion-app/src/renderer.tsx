@@ -59,6 +59,8 @@ interface OwnedAccessory {
 /** Max Focus idle reminder choices, in seconds (shown as 30 sec, 1, 3 and 5 min). */
 // DEMO: 30 seconds is a demo-only choice; remove it (and the 30 in main.ts's max-focus:set-threshold) after the demo.
 const maxFocusThresholdOptions = [30, 60, 180, 300] as const
+/** Peak loudness of the Max Focus reminder chime, 0 to 1 (it was 0.045, which was hard to hear). Your Mac's volume still applies on top. */
+const MAX_FOCUS_CHIME_VOLUME = 0.25
 /** "30 sec" / "3 min", or with long = true "30 seconds" / "1 minute". */
 function formatIdleThreshold(seconds: number, long = false) {
   if (seconds < 60) return long ? `${seconds} seconds` : `${seconds} sec`
@@ -798,7 +800,7 @@ function App() {
     oscillator.frequency.setValueAtTime(660, now)
     oscillator.frequency.setValueAtTime(880, now + 0.1)
     gain.gain.setValueAtTime(0.0001, now)
-    gain.gain.exponentialRampToValueAtTime(0.045, now + 0.02)
+    gain.gain.exponentialRampToValueAtTime(MAX_FOCUS_CHIME_VOLUME, now + 0.02)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
     oscillator.connect(gain)
     gain.connect(audioContext.destination)
